@@ -1,0 +1,26 @@
+# Manifeste généré avec les mots de passe en clair
+ent-k8s-deployed.yaml
+
+# Variables d'environnement / secrets
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Divers
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+# Python (fichiers compilés)
+*.pyo
