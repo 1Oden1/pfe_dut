@@ -26,13 +26,17 @@ echo -e "${CYAN}  Configuration des mots de passe ENT     ${NC}"
 echo -e "${CYAN}══════════════════════════════════════════${NC}"
 echo ""
 
-read -rp "MySQL root password     : " MYSQL_ROOT
-read -rp "MySQL user password     : " MYSQL_PASS
-read -rp "Keycloak admin password : " KC_ADMIN
-read -rp "MinIO access key        : " MINIO_KEY
-read -rp "MinIO secret key        : " MINIO_SECRET
-read -rp "RabbitMQ password       : " RABBIT_PASS
-read -rp "Internal token (chaine aleatoire longue) : " INTERNAL_TOKEN
+# -s : la saisie n'est pas affichee a l'ecran
+read -rsp "MySQL root password     : " MYSQL_ROOT;   echo
+read -rsp "MySQL user password     : " MYSQL_PASS;   echo
+read -rsp "Keycloak admin password : " KC_ADMIN;     echo
+read -rsp "Keycloak client secret  : " KC_SECRET;    echo
+read -rp  "MinIO access key        : " MINIO_KEY
+read -rsp "MinIO secret key        : " MINIO_SECRET; echo
+read -rsp "RabbitMQ password       : " RABBIT_PASS;  echo
+
+# Token interne genere automatiquement
+INTERNAL_TOKEN=$(openssl rand -hex 32)
 
 # ── 3. Injecter les mots de passe dans ent-k8s.yaml ─────────
 log "Injection des mots de passe..."
@@ -41,7 +45,7 @@ cp ent-k8s.yaml ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_MYSQL_ROOT|${MYSQL_ROOT}|g"         ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_MYSQL_PASS|${MYSQL_PASS}|g"         ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_KC_ADMIN|${KC_ADMIN}|g"             ent-k8s-deployed.yaml
-sed -i "s|CHANGE_ME_KC_SECRET|changeme|g"               ent-k8s-deployed.yaml
+sed -i "s|CHANGE_ME_KC_SECRET|${KC_SECRET}|g"         ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_MINIO_KEY|${MINIO_KEY}|g"           ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_MINIO_SECRET|${MINIO_SECRET}|g"     ent-k8s-deployed.yaml
 sed -i "s|CHANGE_ME_RABBIT_PASS|${RABBIT_PASS}|g"       ent-k8s-deployed.yaml
@@ -100,12 +104,20 @@ success "Ressources Kubernetes créées"
 # ── 8. Import realm après création du namespace ───────────────
 if [ "$IMPORT_REALM" = true ]; then
   log "Import du realm Keycloak..."
+  # Le secret client est injecte dans une copie temporaire (jamais dans le depot)
+  TMP_REALM=$(mktemp)
+  sed "s|CHANGE_ME_KC_SECRET|${KC_SECRET}|g" "$REALM_FILE" > "$TMP_REALM"
   kubectl create configmap keycloak-realm-config \
-    --from-file=realm-export.json="$REALM_FILE" \
+    --from-file=realm-export.json="$TMP_REALM" \
     -n ent-sale \
     --dry-run=client -o yaml | kubectl apply -f -
+  rm -f "$TMP_REALM"
   success "Realm Keycloak importé"
 fi
+
+# ── Nettoyage : le manifeste genere contient les mots de passe en clair
+rm -f ent-k8s-deployed.yaml
+success "ent-k8s-deployed.yaml supprimé"
 
 # ── 9. Résumé ────────────────────────────────────────────────
 echo ""
