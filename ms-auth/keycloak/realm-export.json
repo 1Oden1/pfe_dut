@@ -32,7 +32,7 @@
       "clientId": "ent-backend",
       "enabled": true,
       "publicClient": false,
-      "secret": "change-me-in-production",
+      "secret": "CHANGE_ME_KC_SECRET",
       "directAccessGrantsEnabled": true,
       "serviceAccountsEnabled": true,
       "authorizationServicesEnabled": false,
